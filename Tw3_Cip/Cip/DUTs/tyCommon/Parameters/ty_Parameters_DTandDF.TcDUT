@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ty_Parameters_DTandDF" Id="{5052069d-5542-4760-b890-2a76b7ae0cf7}">
+    <Declaration><![CDATA[TYPE ty_Parameters_DTandDF :
+STRUCT
+	
+	iWaterAmmount : INT;
+	iWaterTemperature :INT;  
+	bActivate :BOOL; 
+	iAmmount_SmallTank :INT; 
+	iMixTime :TIME;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

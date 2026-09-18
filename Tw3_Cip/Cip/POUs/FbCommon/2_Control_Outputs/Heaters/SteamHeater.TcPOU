@@ -1,0 +1,46 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="SteamHeater" Id="{19b531a1-e3d4-47bc-8054-4786e4e9ffdc}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK SteamHeater
+VAR_INPUT
+	iTemperature_SetPoint				:INT; 
+	bActivateHeater						:BOOL;
+	bTestMode 							:BOOL ; 
+	bTemperatureSensorOveheatFeedback 	:BOOL; 
+	iTemperatureSensorTankFeedback 		:INT;
+END_VAR
+VAR_OUTPUT
+	bHeater_Error 						:BOOL;
+	bOpenSteamValve 					:BOOL ;
+	bTarget_Reached						:BOOL ; 	
+END_VAR
+VAR
+fb_SteamValve :fb_2_2Valve;	
+SimuTimer :TON;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// -----------------------------------------------------------------------------
+//Testmode dummy control
+// -----------------------------------------------------------------------------
+IF bTestMode THEN 
+	
+IF bActivateHeater THEN 
+SimuTimer(IN:=TRUE,PT:=T#10S); 
+fb_SteamValve.ValveInput.b_Reqest_Open := NOT bTarget_Reached;
+
+ELSE
+SimuTimer(IN:=FALSE,PT:=T#5S); 
+fb_SteamValve.ValveInput.b_Reqest_Open :=FALSE;
+END_IF;
+	ELSE 
+	SimuTimer(IN:=FALSE,PT:=T#5S); 
+	fb_SteamValve.ValveInput.b_Reqest_Open :=FALSE ;
+	END_IF;
+
+bTarget_Reached:=SimuTimer.Q ;
+fb_2_2Valve.ValveInput.bTestMode := bTestMode;
+fb_2_2Valve();]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

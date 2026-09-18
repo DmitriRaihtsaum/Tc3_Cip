@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="tyCIPModeControl" Id="{697a063f-445d-4c3c-aae2-d2265e720556}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+{attribute 'to_string'}
+TYPE tyCIPModeControl :
+(
+    Standby                                 := 0,
+    Init                                    := 10,
+    Stopped                                 := 20,
+
+    // ==========================================
+    // 0. Initial Phase
+    // ==========================================
+    Initial_Drain                           := 30,
+
+    // ==========================================
+    // 1. Detergent Phase (Caustic/Detergent Wash)
+    // ==========================================
+    Detergent_AddWater                      := 40,
+    Detergent_AddChemical                   := 50, // Replaces FillUpSmallTank + AddtMainTank
+    Detergent_HeatUp                        := 60,
+    Detergent_Circulate_SmallCircuit        := 70,
+    Detergent_Circulate_BigCircuit          := 80,
+    Detergent_Drain                         := 90,
+
+    // ==========================================
+    // 2. Wash 1 (Intermediate Water Wash)
+    // ==========================================
+    Wash1_AddWater                          := 100,
+    Wash1_Circulate_SmallCircuit            := 110,
+    Wash1_Circulate_BigCircuit              := 120,
+    Wash1_Drain                             := 130,
+
+    // ==========================================
+    // 3. Disinfectant Phase (Acid/Disinfectant Wash)
+    // ==========================================
+    Disinfectant_AddWater                   := 140,
+    Disinfectant_AddChemical                := 150,
+    Disinfectant_HeatUp                     := 160,
+    Disinfectant_Circulate_SmallCircuit     := 170,
+    Disinfectant_Circulate_BigCircuit       := 180,
+    Disinfectant_Drain                      := 190,
+
+    // ==========================================
+    // 4. Wash 2 (Final Water Wash)
+    // ==========================================
+    Wash2_AddWater                          := 200,
+    Wash2_Circulate_SmallCircuit            := 210,
+    Wash2_Circulate_BigCircuit              := 220,
+    Wash2_Drain                             := 230,
+
+    // ==========================================
+    // End & Fault
+    // ==========================================
+    CycleIsDone                             := 500,
+    Fault                                   := 999
+) INT;
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

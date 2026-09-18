@@ -1,0 +1,31 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <GVL Name="GVL" Id="{3fcb8a3b-01b3-4758-b540-e0802830652f}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL
+//Desinficant
+(*	iWaterAmmount_Desinficant 		: INT;
+	iWaterTemperature_Desinficant 	:INT;  
+	bActivate_Desinficant 			:BOOL; 
+	iAmmount_Desinficant_SmallTank 	:INT; 
+	iMixTime_Desinficant 			:TIME;
+	
+		//Detergent 
+	iWaterAmmount_Detegent 			: INT;
+	iWaterTemperature_Detergent 	:INT;  
+	bActivate_Detergent 			:BOOL; 
+	iAmmount_Detergent_SmallTank 	:INT; 
+	iMixTime_Detergent 				:TIME;
+	
+		//Wash1
+	iWaterAmmount_Wash_1 			:INT;
+	iWaterTemperature_Wash_1  		:INT;  	  
+	iMixTime_Wash_1  				:TIME;
+		//Wash2
+	iWaterAmmount_Wash_2 			:INT;
+	iWaterTemperature_Wash_2  		:INT;  	  
+	iMixTime_Wash_2  				:TIME;
+*)
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

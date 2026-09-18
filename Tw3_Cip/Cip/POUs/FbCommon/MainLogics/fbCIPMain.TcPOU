@@ -1,0 +1,498 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="fbCIPMain" Id="{322ccf97-4699-4708-85f6-cef1e4190bc2}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK fbCIPMain
+VAR_INPUT
+    bStartPushButton                                       : BOOL;
+    bStopPushButton                                        : BOOL;
+    bResetPushButton                                       : BOOL;
+    bTestMode                                              : BOOL; 
+    bIsRunning                                             : BOOL; 
+    bMainTankIsEmpty                                       : BOOL;
+    bMainTankIsFull                                        : BOOL;
+	NextStep  :BOOL;
+
+    bFinishCurrentProcidureDetergent_or_Desinficant_orWash : BOOL;
+END_VAR
+VAR_OUTPUT
+	bIsRunning_out 										:BOOL ;
+END_VAR
+VAR
+    fbStepTimer1                                           : TON;
+    fbStepTimer2                                           : TON;	
+    
+
+    eCurrentStep                                           : tyCIPModeControl := tyCIPModeControl.StandBy;
+    eNextStep                                              : tyCIPModeControl := tyCIPModeControl.StandBy;
+    ePrevStep                                              : tyCIPModeControl := tyCIPModeControl.StandBy;
+
+    fbDetergentValve_2_Out                                 : fb_2_2Valve; 
+    fbDesinficantValve_2_Out                               : fb_2_2Valve; 
+    fbMainTankDrainValve_Out                               : fb_2_2Valve; 
+    fb_3w_Valve                                            : fb_2_2Valve; 
+
+    fbDetergentTankLiquidLevel                             : fbTankLevelControl;
+    fbDesinficantTankLiquidLevel                           : fbTankLevelControl;
+    fbMainTankLiquidLevel                                  : fbTankLevelControl;
+
+    fbMainTankTemperatureControl                           : fbTemperatureControlTank;
+
+    fbPumpControl                                          : Fb_Motor_Contactor;
+    Dummy                                                  : BOOL; 
+
+    fbStepTimer_1                                          : TON;
+    fbStepTimer_2                                          : TON;
+                                          
+	
+	bStepInit  												:BOOL; 
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[//=============================================================================
+// Dmitri Raihtsaum - Copyright 2026
+//-----------------------------------------------------------------------------
+// Functionality:  CIP (Ultra-Clean Version with bStepInit)
+//=============================================================================
+
+// -----------------------------------------------------------------------------
+// 1. Input & HMI pairing
+// -----------------------------------------------------------------------------
+
+
+// -----------------------------------------------------------------------------
+// 2. Control logic (Start/Stop)
+// -----------------------------------------------------------------------------
+IF bStartPushButton THEN bIsRunning := TRUE;  END_IF;
+IF bStopPushButton  THEN bIsRunning := FALSE; END_IF;
+
+// -----------------------------------------------------------------------------
+// 3. State Machine 
+// -----------------------------------------------------------------------------
+CASE eCurrentStep OF 
+
+    // =========================================================================
+    // System States
+    // =========================================================================
+    tyCIPModeControl.Standby: 
+        All_Valves_Pumps_STOP(); 
+        IF bIsRunning THEN 
+            eNextStep := tyCIPModeControl.Initial_Drain; 
+        END_IF;
+
+    tyCIPModeControl.Initial_Drain:
+        IF bStepInit THEN 
+            mDrain(); 
+        END_IF;
+        
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Detergent_AddWater;
+        END_IF;
+
+    // =========================================================================
+    // Detergent Phase
+    // =========================================================================
+    tyCIPModeControl.Detergent_AddWater:
+        IF bStepInit THEN 
+            ActivateAddWater(); 
+        END_IF;
+
+        fbStepTimer_1(IN := fbMainTankLiquidLevel.bTarget_Reached AND bIsRunning, PT := T#7S);
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Detergent_AddChemical;
+        END_IF;    
+
+    tyCIPModeControl.Detergent_AddChemical:
+        IF bStepInit THEN
+            fbDetergentTankLiquidLevel.bActivatLevelTanControlTank := TRUE;
+            fbPumpControl.Start();
+        END_IF;
+
+        fbStepTimer_1(IN := fbDetergentTankLiquidLevel.bTarget_Reached AND bIsRunning, PT := T#7S);	
+        IF fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Detergent_Circulate_SmallCircuit; 
+        END_IF;            
+
+    tyCIPModeControl.Detergent_Circulate_SmallCircuit:
+        IF bStepInit THEN 
+            ActivateSmallCircuit();
+            fbPumpControl.Start(); 
+            fbDetergentValve_2_Out.ValveInput.b_Reqest_Open := TRUE; 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Detergent_HeatUp; 
+        END_IF;    
+
+    tyCIPModeControl.Detergent_HeatUp:
+        IF bStepInit THEN 
+            fbMainTankTemperatureControl.bActivateTemperatureControlTank := TRUE; 
+        END_IF;
+		fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbMainTankTemperatureControl.bTarget_Reached AND fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Detergent_Circulate_BigCircuit;
+        END_IF;
+
+    tyCIPModeControl.Detergent_Circulate_BigCircuit:
+        IF bStepInit THEN 
+            ActivateBigCircuit(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);	
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Detergent_Drain; 
+        END_IF;
+
+    tyCIPModeControl.Detergent_Drain:
+        IF bStepInit THEN 
+            mDrain(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S); 	
+        IF fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Wash1_AddWater; 
+        END_IF;	
+
+    // =========================================================================
+    // Wash ONE with Water
+    // =========================================================================
+    tyCIPModeControl.Wash1_AddWater:
+        IF bStepInit THEN 
+            ActivateAddWater(); 
+        END_IF;	 
+fbStepTimer_1(IN := bIsRunning, PT := T#7S);	
+        IF fbMainTankLiquidLevel.bTarget_Reached AND fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Wash1_Circulate_SmallCircuit; 
+        END_IF; 
+ 
+    tyCIPModeControl.Wash1_Circulate_SmallCircuit:
+        IF bStepInit THEN 
+            ActivateSmallCircuit(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Wash1_Circulate_BigCircuit; 
+        END_IF;      
+
+    tyCIPModeControl.Wash1_Circulate_BigCircuit:
+        IF bStepInit THEN 
+            ActivateBigCircuit(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Wash1_Drain; 
+        END_IF;      
+        
+    tyCIPModeControl.Wash1_Drain:
+        IF bStepInit THEN 
+            mDrain(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S); 
+        IF fbStepTimer_1.Q   THEN 
+            eNextStep := tyCIPModeControl.Disinfectant_AddWater; 
+        END_IF;
+
+    // =========================================================================
+    // Disinfectant Phase
+    // =========================================================================
+    tyCIPModeControl.Disinfectant_AddWater:
+        IF bStepInit THEN 
+            ActivateAddWater(); 
+        END_IF;
+ fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbMainTankLiquidLevel.bTarget_Reached AND fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Disinfectant_AddChemical;
+        END_IF;
+
+    tyCIPModeControl.Disinfectant_AddChemical:
+        IF bStepInit THEN
+            fbDesinficantTankLiquidLevel.bActivatLevelTanControlTank := TRUE;
+            fbPumpControl.Start();
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Disinfectant_HeatUp; 
+        END_IF;
+
+    tyCIPModeControl.Disinfectant_HeatUp:
+        IF bStepInit THEN 
+            fbMainTankTemperatureControl.bActivateTemperatureControlTank := TRUE; 
+        END_IF;
+fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbMainTankTemperatureControl.bTarget_Reached AND fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Disinfectant_Circulate_SmallCircuit;
+        END_IF;
+
+    tyCIPModeControl.Disinfectant_Circulate_SmallCircuit:
+        IF bStepInit THEN 
+            ActivateSmallCircuit(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF (fbStepTimer_1.Q ) THEN 
+            eNextStep := tyCIPModeControl.Disinfectant_Circulate_BigCircuit; 
+        END_IF;
+
+    tyCIPModeControl.Disinfectant_Circulate_BigCircuit:
+        IF bStepInit THEN 
+            ActivateBigCircuit(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF (fbStepTimer_1.Q ) OR bMainTankIsEmpty THEN 
+            eNextStep := tyCIPModeControl.Disinfectant_Drain; 
+        END_IF;
+        
+    tyCIPModeControl.Disinfectant_Drain:
+        IF bStepInit THEN 
+            mDrain(); 
+        END_IF;
+
+        fbStepTimer_1(IN := TRUE, PT := T#7S);	
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Wash2_AddWater; 
+        END_IF;	
+
+    // =========================================================================
+    // Wash TWO with Water
+    // =========================================================================
+    tyCIPModeControl.Wash2_AddWater:
+        IF bStepInit THEN 
+            ActivateAddWater(); 
+        END_IF;	
+
+        fbStepTimer_1(IN := fbMainTankLiquidLevel.bTarget_Reached, PT := T#7S); 
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.Wash2_Circulate_SmallCircuit; 
+        END_IF; 
+
+    tyCIPModeControl.Wash2_Circulate_SmallCircuit:
+        IF bStepInit THEN 
+            ActivateSmallCircuit(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF fbStepTimer_1.Q  THEN 
+            eNextStep := tyCIPModeControl.Wash2_Circulate_BigCircuit; 
+        END_IF; 
+
+    tyCIPModeControl.Wash2_Circulate_BigCircuit:
+        IF bStepInit THEN 
+            ActivateBigCircuit(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#7S);
+        IF (fbStepTimer_1.Q )  THEN 
+            eNextStep := tyCIPModeControl.Wash2_Drain; 
+        END_IF;
+
+    tyCIPModeControl.Wash2_Drain:
+        IF bStepInit THEN 
+            mDrain(); 
+        END_IF;
+
+        fbStepTimer_1(IN := bIsRunning, PT := T#5S); 	
+        IF fbStepTimer_1.Q THEN 
+            eNextStep := tyCIPModeControl.CycleIsDone; 
+        END_IF;
+
+    // =========================================================================
+    // End & Fault
+    // =========================================================================
+    tyCIPModeControl.CycleIsDone: 
+        IF NOT bIsRunning OR bResetPushButton THEN 
+            eNextStep := tyCIPModeControl.Standby; 
+        END_IF;
+
+    tyCIPModeControl.Fault:
+        IF bStepInit THEN 
+            All_Valves_Pumps_STOP(); 
+        END_IF;
+
+END_CASE;
+
+// -----------------------------------------------------------------------------
+// 4. Step Transition (Centralized step change logic)
+// -----------------------------------------------------------------------------
+
+// 4.1. Reset Command
+IF bResetPushButton AND NOT bIsRunning THEN
+    eNextStep := tyCIPModeControl.Standby;
+END_IF;
+
+// 4.2. State Machine Execution & Step Switching
+IF bIsRunning OR (eCurrentStep <> eNextStep) THEN
+    IF eCurrentStep <> eNextStep THEN 
+        All_Valves_Pumps_STOP(); // ALWAYS shut everything down before the new step
+        AllTimersReset();        // ALWAYS reset timers
+        
+        ePrevStep    := eCurrentStep; 
+        eCurrentStep := eNextStep;
+        bStepInit    := TRUE;    // First cycle flag
+    ELSE
+        bStepInit    := FALSE;   // Subsequent cycles
+    END_IF;
+END_IF;
+
+
+
+// -----------------------------------------------------------------------------
+// 5. Hardware & Sub-Block Execution
+// -----------------------------------------------------------------------------
+mUpdateHardware();
+
+// -----------------------------------------------------------------------------
+// 6. Output & HMI Status Mapping
+// -----------------------------------------------------------------------------
+bIsRunning_out := bIsRunning;
+
+// -----------------------------------------------------------------------------
+// END
+// -----------------------------------------------------------------------------]]></ST>
+    </Implementation>
+    <Method Name="ActivateAddWater" Id="{d7b723c3-b3bd-4b72-8846-d129eb461b9b}">
+      <Declaration><![CDATA[METHOD ActivateAddWater : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[fbMainTankDrainValve_Out.ValveInput.b_Reqest_Open := FALSE;
+            fbMainTankLiquidLevel.bActivatLevelTanControlTank := TRUE;
+            fbStepTimer_1(IN := FALSE, PT := T#0MS);	
+            fbStepTimer_2(IN := FALSE, PT := T#0MS);	]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ActivateBigCircuit" Id="{0dffc209-aa5c-49c9-9725-a2a69f253c78}">
+      <Declaration><![CDATA[METHOD ActivateBigCircuit : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[ fbStepTimer_1(IN := FALSE, PT := T#0MS);	
+            fbStepTimer_2(IN := FALSE, PT := T#0MS);
+            fbPumpControl.Start();
+            fb_3w_Valve.ValveInput.b_Reqest_Open := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ActivateSmallCircuit" Id="{df5c53c4-c9b6-4af2-bae2-1f120c2ed756}">
+      <Declaration><![CDATA[METHOD ActivateSmallCircuit : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[ fbStepTimer_1(IN := FALSE, PT := T#0MS);	
+            fbStepTimer_2(IN := FALSE, PT := T#0MS);
+            fbPumpControl.Start();
+            fb_3w_Valve.ValveInput.b_Reqest_Open := FALSE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="All_Valves_Pumps_STOP" Id="{4becc2c5-be3e-4412-8889-8487c2ac3170}">
+      <Declaration><![CDATA[METHOD All_Valves_Pumps_STOP : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[
+fbDetergentValve_2_Out.ValveInput.b_Reqest_Open := FALSE;
+fbDesinficantValve_2_Out.ValveInput.b_Reqest_Open := FALSE;
+fbMainTankDrainValve_Out.ValveInput.b_Reqest_Open := FALSE;
+
+
+fbDetergentTankLiquidLevel.bActivatLevelTanControlTank  :=FALSE;
+fbMainTankTemperatureControl.bActivateTemperatureControlTank :=FALSE;
+
+fbDesinficantTankLiquidLevel.bActivatLevelTanControlTank  :=FALSE;
+
+
+fbMainTankLiquidLevel.bActivatLevelTanControlTank  :=FALSE;
+
+
+fb_3w_Valve.ValveInput.b_Reqest_Open :=FALSE;
+
+fbPumpControl.Stop();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="AllTimersReset" Id="{61059690-c652-478f-b987-b82cb4312e1d}">
+      <Declaration><![CDATA[METHOD AllTimersReset : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[ fbStepTimer_1(IN := FALSE, PT := T#0MS);
+ fbStepTimer_2(IN := FALSE, PT := T#0MS);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="MainTankAddWater" Id="{6a4366af-40eb-42e9-bcea-6a2401e2d408}">
+      <Declaration><![CDATA[METHOD MainTankAddWater : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[fbMainTankLiquidLevel.bActivatLevelTanControlTank:=true;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="mDrain" Id="{ee58fc0d-d2f9-42c0-b3ec-95749dd56f48}">
+      <Declaration><![CDATA[METHOD mDrain : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[  fbMainTankDrainValve_Out.ValveInput.b_Reqest_Open := TRUE;
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="mUpdateHardware" Id="{0fab47a0-e5dd-4947-85b2-e8c306f1cdd8}">
+      <Declaration><![CDATA[METHOD mUpdateHardware : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[fbDetergentValve_2_Out.ValveInput.bTestMode := bTestMode;
+fbDetergentValve_2_Out.ValveInput.bSystemIsInRuningMode := bIsRunning;
+
+fbDesinficantValve_2_Out.ValveInput.bTestMode := bTestMode;
+fbDesinficantValve_2_Out.ValveInput.bSystemIsInRuningMode := bIsRunning;
+
+fbMainTankDrainValve_Out.ValveInput.bTestMode := bTestMode;
+fbMainTankDrainValve_Out.ValveInput.bSystemIsInRuningMode := bIsRunning;
+
+fbPumpControl.MotorInput.bTestMode := bTestMode;
+fbPumpControl.MotorInput.bIsRuning := bIsRunning;
+
+fb_3w_Valve.ValveInput.bTestMode := bTestMode;
+fb_3w_Valve.ValveInput.bSystemIsInRuningMode := bIsRunning;
+
+fbDetergentTankLiquidLevel.bTestMode := bTestMode;
+fbDesinficantTankLiquidLevel.bTestMode := bTestMode;
+fbMainTankLiquidLevel.bTestMode:= bTestMode;
+fbMainTankTemperatureControl.bTestMode := bTestMode;
+
+
+
+fbDetergentTankLiquidLevel.bSystemIsRuning:= bIsRunning;
+fbDesinficantTankLiquidLevel.bSystemIsRuning := bIsRunning;
+fbMainTankLiquidLevel.bSystemIsRuning:= bIsRunning;
+fbMainTankTemperatureControl.bsystemIsRuning := bIsRunning;
+
+
+
+// Call Hardware blocks
+fbDetergentValve_2_Out();
+fbDesinficantValve_2_Out();
+fbMainTankDrainValve_Out();
+fb_3w_Valve();
+
+fbDetergentTankLiquidLevel();
+fbDesinficantTankLiquidLevel();
+fbMainTankLiquidLevel();
+ fbMainTankTemperatureControl  ();
+ 
+ fbPumpControl();]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

@@ -1,0 +1,60 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="fb_2_2Valve" Id="{5378658a-2402-442f-9d78-a56fe8cfd413}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK fb_2_2Valve
+VAR_INPUT
+	ValveInput  :ty_Valve_2_2_Input; 
+	
+END_VAR
+VAR_OUTPUT
+	Valve_Output: ty_Valve_2_2_Output;
+END_VAR
+VAR
+	fbOpenTimer    : TON;
+    fbCloseTimer   : TON;
+    fbErrorTimer1  : TON;
+    fbErrorTimer2  : TON;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// -----------------------------------------------------------------------------
+// 1.Valve Control (Auto/Man)
+// -----------------------------------------------------------------------------
+IF NOT ValveInput.bManualMode THEN 
+    Valve_Output.b_OpenValve := ValveInput.b_Reqest_Open;
+    
+ELSE 
+     Valve_Output.b_OpenValve  := ValveInput.bHmi_Manual_Open AND ValveInput.bSystemIsInRuningMode ;  
+END_IF;
+
+// -----------------------------------------------------------------------------
+// 2. Feedback (Real / Simulation, Testmode)
+// -----------------------------------------------------------------------------
+// Limit Switch simulation
+IF ValveInput.bTestMode THEN 
+	fbOpenTimer(IN := ValveInput.b_Reqest_Open AND ValveInput.bSystemIsInRuningMode, PT := ValveInput.t_FeedbackSensorDelay);
+    
+    
+   Valve_Output.b_ValveIsOpened:= fbOpenTimer.Q;
+  Valve_Output.b_ValveIsClosed:=   NOT fbOpenTimer.Q;
+ELSE 
+	 // Limit switch real sensors read	
+Valve_Output.b_ValveIsOpened := ValveInput.bS_Feedback_Sensor_Opend;
+Valve_Output.b_ValveIsClosed := ValveInput.bS_Feedback_Sensor_Closed;
+ 
+  	fbOpenTimer(IN := FALSE);
+    fbCloseTimer(IN := FALSE);
+END_IF
+
+
+
+// -----------------------------------------------------------------------------
+// 3. Fault Control 
+// -----------------------------------------------------------------------------
+fbErrorTimer1(IN := ValveInput.b_Reqest_Open AND NOT Valve_Output.b_ValveIsOpened, PT := T#1S);
+fbErrorTimer2(IN := NOT ValveInput.b_Reqest_Open AND Valve_Output.b_ValveIsOpened, PT := T#1S);
+
+Valve_Output.b_ValveError := fbErrorTimer1.Q OR fbErrorTimer2.Q;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

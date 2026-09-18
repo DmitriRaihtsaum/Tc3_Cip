@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ty_Valve_2_2_Input" Id="{1d3a4893-168e-45c8-bd3d-824c0930dad7}">
+    <Declaration><![CDATA[TYPE ty_Valve_2_2_Input :
+STRUCT
+	bTestMode                       : BOOL;
+    bManualMode                  	: BOOL;
+    
+    // Command (Auto)
+    b_Reqest_Open		         	: BOOL; 
+  
+    
+    // HMI (Manual)
+    bHmi_Manual_Open       			: BOOL; 
+   
+    
+    // Physical Feedback Sensors
+    bS_Feedback_Sensor_Opend     	: BOOL;
+    bS_Feedback_Sensor_Closed     	 : BOOL;
+    
+    // Settings (Prefix t_ type TIME)
+    t_FeedbackSensorDelay        : TIME := T#300MS; 
+
+	// MachineStatus 
+	bSystemIsInRuningMode :BOOL;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

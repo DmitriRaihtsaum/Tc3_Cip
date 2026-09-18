@@ -1,0 +1,20 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ty_Valve_2_2_Output" Id="{355fc25a-3ae0-4b52-bf08-97b2b278c132}">
+    <Declaration><![CDATA[TYPE ty_Valve_2_2_Output :
+STRUCT
+	   // Valve physical outputs
+    b_OpenValve                : BOOL;
+    b_CloseValve               : BOOL;
+    
+    // Feedback status flags
+    b_ValveIsOpened           : BOOL;
+    b_ValveIsClosed            : BOOL;
+    b_ValveError                 : BOOL;
+
+
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

@@ -1,0 +1,39 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="parametersControl" Id="{eea51ab5-9e11-4f8b-83b1-ff69b930c32b}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK parametersControl
+VAR_INPUT
+END_VAR
+VAR_OUTPUT
+	Cip_AllParameters: ty_AllParameters;
+END_VAR
+VAR
+	
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[Cip_AllParameters.DesinficantParameters.bActivate := TRUE;
+Cip_AllParameters.DesinficantParameters.iAmmount_SmallTank :=10;
+Cip_AllParameters.DesinficantParameters.iMixTime :=T#10S;
+Cip_AllParameters.DesinficantParameters.iWaterAmmount :=10;
+Cip_AllParameters.DesinficantParameters.iWaterTemperature:=10;
+
+
+Cip_AllParameters.DetergentParameters.bActivate := TRUE;
+Cip_AllParameters.DetergentParameters.iAmmount_SmallTank :=10;
+Cip_AllParameters.DetergentParameters.iMixTime :=T#10S;
+Cip_AllParameters.DetergentParameters.iWaterAmmount :=10;
+Cip_AllParameters.DetergentParameters.iWaterTemperature:=10;
+
+Cip_AllParameters.WasParameters_1.iMixTime_Wash := T#10S;
+Cip_AllParameters.WasParameters_1.iWaterAmmount_Wash  := 10;
+Cip_AllParameters.WasParameters_1.iWaterTemperature_Wash := 10;
+
+Cip_AllParameters.WasParameters_2.iMixTime_Wash := T#10S;
+Cip_AllParameters.WasParameters_2.iWaterAmmount_Wash  := 10;
+Cip_AllParameters.WasParameters_2.iWaterTemperature_Wash := 10;
+
+Parameters.CipAllParameters := Cip_AllParameters; ]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

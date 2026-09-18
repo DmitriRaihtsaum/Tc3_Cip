@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="fbTankLevelControl" Id="{4c589393-cd25-4ebe-9811-14361b49c9ab}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK fbTankLevelControl
+VAR_INPUT
+	
+	
+	iLevel_SetPoint				:INT; 
+	bActivatLevelTanControlTank						:BOOL;
+	bTestMode 							:BOOL ; 
+	iLevelTankFeedback 		:INT;
+	bSystemIsRuning :BOOL;
+END_VAR
+VAR_OUTPUT
+	bMeasurmentTank_Error 						:BOOL;
+	bOpenFillingValve_OR_Pump 					:BOOL ;
+	bTarget_Reached						:BOOL ; 	
+END_VAR
+VAR
+fb_Valve :fb_2_2Valve;	
+SimuTimer :TON;
+END_VAR
+
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// -----------------------------------------------------------------------------
+//Testmode dummy control
+// -----------------------------------------------------------------------------
+IF bTestMode THEN 
+	
+IF bActivatLevelTanControlTank THEN 
+SimuTimer(IN:=TRUE,PT:=T#10S); 
+fb_Valve.ValveInput.b_Reqest_Open := NOT bTarget_Reached;
+
+ELSE
+SimuTimer(IN:=FALSE,PT:=T#5S); 
+fb_Valve.ValveInput.b_Reqest_Open :=FALSE;
+END_IF;
+	ELSE 
+	SimuTimer(IN:=FALSE,PT:=T#5S); 
+	fb_Valve.ValveInput.b_Reqest_Open :=FALSE ;
+	END_IF;
+
+bTarget_Reached:=SimuTimer.Q ;
+fb_Valve.ValveInput.bTestMode := bTestMode;
+fb_Valve.ValveInput.bSystemIsInRuningMode :=bsystemIsRuning;
+fb_Valve();]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

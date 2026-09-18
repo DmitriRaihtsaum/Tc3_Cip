@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ty_Parameters_Wash" Id="{be37edf3-459a-4870-ae3b-038734c47a5f}">
+    <Declaration><![CDATA[TYPE ty_Parameters_Wash :
+STRUCT
+	//Wash
+	iWaterAmmount_Wash : INT;
+	iWaterTemperature_Wash  :INT;  	  
+	iMixTime_Wash  :TIME;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

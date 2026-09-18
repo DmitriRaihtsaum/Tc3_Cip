@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="MAIN" Id="{c2196e69-308d-4857-aec3-fc9911acbb6e}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+	Cip:fbCIPMain;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[Cip();]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

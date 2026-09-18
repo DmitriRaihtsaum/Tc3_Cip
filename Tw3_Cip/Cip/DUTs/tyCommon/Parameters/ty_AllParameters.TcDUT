@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ty_AllParameters" Id="{83590e2a-e8bd-49b7-acf5-7eb50407ed60}">
+    <Declaration><![CDATA[TYPE ty_AllParameters :
+STRUCT
+	DesinficantParameters :ty_Parameters_DtandDF;
+	DetergentParameters :ty_Parameters_DtandDF;
+	WasParameters_1 :ty_Parameters_Wash;
+	WasParameters_2 :ty_Parameters_Wash;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

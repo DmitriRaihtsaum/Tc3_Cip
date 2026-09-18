@@ -1,0 +1,48 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="fbTemperatureControlTank" Id="{10fa0365-345c-4a60-a04b-b1379d0d2bd2}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK fbTemperatureControlTank
+VAR_INPUT
+	iTemperature_SetPoint				:INT; 
+	bActivateTemperatureControlTank		:BOOL;
+	bTestMode 							:BOOL ; 
+	iTemperatureTankFeedback 		:INT;
+	bsystemIsRuning :BOOL;
+END_VAR
+VAR_OUTPUT
+	bTemperatureTank_Error 						:BOOL;
+	bOpenTemperatureValve_OR_Pump 					:BOOL ;
+	bTarget_Reached						:BOOL ; 	
+END_VAR
+VAR
+fb_Valve :fb_2_2Valve;	
+SimuTimer :TON;
+END_VAR
+
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// -----------------------------------------------------------------------------
+//Testmode dummy control
+// -----------------------------------------------------------------------------
+IF bTestMode THEN 
+	
+IF bActivateTemperatureControlTank THEN 
+SimuTimer(IN:=TRUE,PT:=T#10S); 
+fb_Valve.ValveInput.b_Reqest_Open := NOT bTarget_Reached;
+
+ELSE
+SimuTimer(IN:=FALSE,PT:=T#5S); 
+fb_Valve.ValveInput.b_Reqest_Open :=FALSE;
+END_IF;
+	ELSE 
+	SimuTimer(IN:=FALSE,PT:=T#5S); 
+	fb_Valve.ValveInput.b_Reqest_Open :=FALSE ;
+	END_IF;
+
+bTarget_Reached:=SimuTimer.Q ;
+fb_Valve.ValveInput.bSystemIsInRuningMode := bSystemIsRuning;
+fb_Valve.ValveInput.bTestMode := bTestMode;
+fb_Valve();]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>
